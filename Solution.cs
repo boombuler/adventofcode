@@ -1,8 +1,7 @@
 ﻿namespace AdventOfCode;
 
+using System.Diagnostics;
 using System.IO;
-using System.Net;
-using System.Net.Http;
 
 abstract class Solution : Solution<long?> { }
 abstract class Solution<TSolution> : Solution<TSolution, TSolution> { }
@@ -81,9 +80,11 @@ abstract class AsyncSolution<TSolution1, TSolution2>
     protected void Debug(object msg)
         => fOutput.Value?.Debug(msg);
 
+    [Conditional("DEBUG")]
     protected void Assert<T>(T actual, T target, string? name = null)
         => fOutput.Value?.Assertion(name, Equals(actual, target), $"expected {target} got {actual}");
 
+    [Conditional("DEBUG")]
     protected void Assert(bool result, string? name = null)
         => fOutput.Value?.Assertion(name, result, string.Empty);
 
