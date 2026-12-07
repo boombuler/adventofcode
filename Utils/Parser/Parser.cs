@@ -70,9 +70,9 @@ static class Parser
 
     public static Parser<char> HexDigit => Expect(char.IsAsciiHexDigit);
 
+    private static Parser<int> Sign => (Char('+', 1) | Char('-', -1)).Opt(1);
     public static Parser<long> Long
-        => (Char('-').Return(-1).Opt(1))
-            .Then(Digits, (sign, digits) => sign * long.Parse(digits));
+        => Sign.Then(Digits, (sign, digits) => sign * long.Parse(digits));
 
     public static Parser<Point2D<long>> LongPoint2D
         => (Long.Token() + ",").Then(Long.Token(), (a, b) => new Point2D<long>(a, b));
@@ -81,8 +81,7 @@ static class Parser
         => (LongPoint2D.Token() + ",").Then(Long.Token(), (a, b) => a.WithZ(b));
 
     public static Parser<int> Int
-        => (Char('-').Return(-1).Opt(1))
-            .Then(Digits, (sign, digits) => sign * int.Parse(digits));
+        => Sign.Then(Digits, (sign, digits) => sign * int.Parse(digits));
 
     public static Parser<Point2D<int>> IntPoint2D
         => (Int.Token() + ",").Then(Int.Token(), (a, b) => new Point2D<int>(a, b));
@@ -90,7 +89,7 @@ static class Parser
         => (IntPoint2D.Token() + ",").Then(Int.Token(), (a, b) => a.WithZ(b));
 
     public static Parser<BigInteger> BigInt
-        => from sign in (Char('-').Return(-1).Opt(1))
+        => from sign in Sign
            from digits in Digit.Many1().Select(d => d.Select(n => new BigInteger(n - '0')).Aggregate((a, b) => (a * 10) + b))
            select sign * digits;
 
