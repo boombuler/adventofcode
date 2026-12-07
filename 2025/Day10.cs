@@ -29,121 +29,53 @@ class Day10 : Solution
         return Solve(Input);
     }
 
-    record struct Equation(int[] Coefficients, int Constant);
-    
     private static int SolveMachine(Machine m)
     {
-        var constants = m.Joltages.ToArray();
-        int[][] coeffs = [.. Enumerable.Range(0, constants.Length).Select(i => m.Buttons.Select(b => b.Contains(i) ? 1 : 0).ToArray())];
-        MathExt.GaussElimination(coeffs, constants);
-        var equations = constants.Select((c, i) => new Equation(coeffs[i], c))
-            .Where(eq => eq.Coefficients.Any(coef => coef != 0))
-            .ToList();
+        var system = new LinearSystem<int>();
+        for (int i = 0; i < m.Joltages.Length; i++)
+            system.Add(m.Joltages[i], m.Buttons.Index().Where(b => b.Item.Contains(i)).Select(b => (b.Index, 1.0)));
+        var solution = system.Solve();
 
-        var pivotCols = equations
-            .Select(eq => eq.Coefficients.Index().First(i => i.Item != 0).Index)
-            .ToHashSet();
-
-        var freeButtons = Enumerable.Range(0, m.Buttons.Length)
-            .Where(i => !pivotCols.Contains(i))
-            .Select(i => (Index: i, MaxClicks: m.Buttons[i].Min(j => m.Joltages[j])))
+        var freeButtons = solution.FreeVariables
+            .Select(b => (Index: b, MaxClicks: m.Buttons[b].Min(j => m.Joltages[j])))
             .OrderBy(b => b.MaxClicks)
             .ToArray();
+        var dependentButtons = Enumerable.Range(0, m.Buttons.Length)
+            .Except(solution.FreeVariables)
+            .ToArray();
 
-        bool TryDeduceValues(Span<int> values, out int addedSum)
-        {
-            addedSum = 0;
-            bool changed = true;
-
-            while (changed)
-            {
-                changed = false;
-
-                foreach (var eq in equations)
-                {
-                    int unknownCol = -1;
-                    int unknownCount = 0;
-
-                    for (int col = 0; col < eq.Coefficients.Length; col++)
-                    {
-                        if (eq.Coefficients[col] != 0 && values[col] == -1)
-                        {
-                            if (++unknownCount > 1)
-                                break;
-                            unknownCol = col;
-                        }
-                    }
-
-                    if (unknownCount != 1) 
-                        continue;
-
-                    int sum = eq.Constant;
-                    for (int col = 0; col < eq.Coefficients.Length; col++)
-                    {
-                        if (col != unknownCol && eq.Coefficients[col] != 0)
-                            sum -= eq.Coefficients[col] * values[col];
-                    }
-
-                    (var val, var rem) = Math.DivRem(sum, eq.Coefficients[unknownCol]);
-
-                    if (rem != 0 || val < 0)
-                        return false;
-
-                    values[unknownCol] = val;
-                    addedSum += val;
-                    changed = true;
-                }
-            }
-
-            return true;
-        }
-
-        bool ValidateSolution(ReadOnlySpan<int> values)
-        {  
-            foreach(var eq in equations) 
-            {
-                int sum = 0;
-                for (int col = 0; col < eq.Coefficients.Length; col++)
-                    sum += eq.Coefficients[col] * values[col];
-                if (sum != eq.Constant)
-                    return false;
-            }
-            return true;
-        }
-
+        var freeValues = new Dictionary<int, double>();
         int minResult = int.MaxValue;
-        void TryFreeButtons(Span<int> values, int freeIdx, int curSum)
+
+        void TryFreeButtons(int freeIdx, int curSum)
         {
-            if (curSum >= minResult) 
-                return;
-
-            Span<int> copy = stackalloc int[values.Length];
-            values.CopyTo(copy);
-            if (!TryDeduceValues(copy, out int added))
-                return;
-
-            if (freeIdx >= freeButtons.Length)
+            if (freeIdx < freeButtons.Length)
             {
-                curSum += added;
-                if (curSum < minResult && ValidateSolution(copy))
-                    minResult = curSum;
-            }
-            else
-            {
-                var btn = freeButtons[freeIdx];
-                for (int v = 0; v <= btn.MaxClicks; v++)
+                var (btn, maxClicks) = freeButtons[freeIdx];
+                for (int v = 0; v <= maxClicks && curSum + v < minResult; v++)
                 {
-                    values[btn.Index] = v;
-                    TryFreeButtons(values, freeIdx + 1, curSum + v);
+                    freeValues[btn] = v;
+                    TryFreeButtons(freeIdx + 1, curSum + v);
                 }
-                values[btn.Index] = -1;
+                return;
             }
+
+            // Alle freien Buttons belegt: die übrigen ergeben sich, müssen aber ganzzahlig und ≥ 0 sein
+            foreach (var btn in dependentButtons)
+            {
+                var clicks = solution.Evaluate(btn, freeValues);
+                var rounded = Math.Round(clicks);
+                if (rounded < 0 || Math.Abs(clicks - rounded) > 1e-6)
+                    return;
+
+                curSum += (int)rounded;
+                if (curSum >= minResult)
+                    return;
+            }
+            minResult = curSum;
         }
 
-        Span<int> buttonValues = stackalloc int[m.Buttons.Length];
-        buttonValues.Fill(-1);
-        TryFreeButtons(buttonValues, 0, 0);
-        
+        TryFreeButtons(0, 0);
         return minResult;
     }
 
