@@ -297,4 +297,18 @@ public static class EnumerableHelper
 
     public static T RandomElement<T>(this IEnumerable<T> items)
         => items.ElementAt(Random.Shared.Next(items.Count()));
+
+    public static T? OnlyOrDefault<T>(this IEnumerable<T> source, T defaultValue = default)
+    {
+        using var enumerator = source.GetEnumerator();
+
+        if (!enumerator.MoveNext())
+            return defaultValue;
+
+        var first = enumerator.Current;
+
+        if (enumerator.MoveNext())
+            return defaultValue;
+        return first;
+    }
 }

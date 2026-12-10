@@ -35,10 +35,36 @@ class StringMap<T> : IEnumerable<(Point2D<int> Index, T Value)>
     }
 
     public StringMap(StringMap<T> baseMap)
+        : this((T[,])baseMap.fValues.Clone(), baseMap.Height, baseMap.Width)
     {   
-        fValues = (T[,])baseMap.fValues.Clone();
-        Height = baseMap.Height;
-        Width = baseMap.Width;
+    }
+
+    private StringMap(T[,] values, int height, int width)
+    {
+        fValues = values;
+        Height = height;
+        Width = width;
+    }
+
+    public StringMap<T> Skirt(T value)
+    {
+        T[,] values = new T[Width + 2, Height + 2];
+        for (int x = 0; x < Width + 2; x++)
+        {
+            values[x, 0] = value;
+            values[x, Height + 1] = value;
+        }
+        for (int y = 0; y < Height + 2; y++)
+        {
+            values[0, y] = value;
+            values[Width + 1, y] = value;
+        }
+
+        for (int x = 0; x < Width; x++)
+            for (int y = 0; y < Height; y++)
+                values[x + 1, y + 1] = fValues[x, y];
+
+        return new StringMap<T>(values, Height + 2, Width + 2);
     }
 
     public T? GetValueOrDefault(Point2D<int> idx)
