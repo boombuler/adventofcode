@@ -90,6 +90,15 @@ class StringMap<T> : IEnumerable<(Point2D<int> Index, T Value)>
         return null;
     }
 
+    public StringMap<TResult> Map<TResult>(Func<T, Point2D<int>, TResult> selector)
+    {
+        TResult[,] m = new TResult[Width, Height];
+        for (int x = 0; x < Width; x++)
+            for (int y = 0; y < Height; y++)
+                m[x, y] = selector(fValues[x, y], (x,y));
+        return new StringMap<TResult>(m, Height, Width);
+    }
+
     public bool TryGetValue(Point2D<int> idx, out T? value)
     {
         if (Contains(idx))

@@ -9,19 +9,21 @@ public abstract class AStar<T>(T src) where T : notnull
     protected abstract IEnumerable<T> NeighboursOf(T node);
 
     protected virtual bool AreEqual(T one, T another)
-        => Equals(one, another);
+        => EqualityComparer<T>.Default.Equals(one, another);
 
     public (long Cost, Lazy<IEnumerable<T>> Path) ShortestPath(T dest)
     {
-        var open = new PriorityQueue<T, long>();
-        open.Enqueue(src, 0);
+        // Priority: (F, H) – on equal F prefer smaller H, i.e. the node that got further already.
+        var open = new PriorityQueue<T, (long F, long H)>();
+        open.Enqueue(src, (0, 0));
         var costs = new Dictionary<T, long>() { [src] = 0 };
         var paths = new Dictionary<T, T> { [src] = src };
 
-        while (open.Count > 0)
+        while (open.TryDequeue(out var current, out var prio))
         {
-            var current = open.Dequeue();
             var curCost = costs[current];
+            if (prio.F - prio.H > curCost)
+                continue; // stale entry, node was found cheaper in the meantime
             if (AreEqual(current, dest))
                 return (curCost, new Lazy<IEnumerable<T>>(() => BuildPath(dest, paths)));
 
@@ -31,8 +33,8 @@ public abstract class AStar<T>(T src) where T : notnull
                 if (!costs.TryGetValue(next, out var oldCost) || newCost < oldCost)
                 {
                     costs[next] = newCost;
-                    var priority = newCost + GuessDistance(next, dest);
-                    open.Enqueue(next, priority);
+                    var guess = GuessDistance(next, dest);
+                    open.Enqueue(next, (newCost + guess, guess));
                     paths[next] = current;
                 }
             }
